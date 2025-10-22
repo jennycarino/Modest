@@ -3,12 +3,16 @@ name: RDP
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 */6 * * *"   # Automatically re-runs every 6 hours
+    - cron: "0 */6 * * *"   # Backup auto-run every 6 hours
+  workflow_run:
+    workflows: ["RDP"]
+    types:
+      - completed            # Auto re-run when the workflow stops
 
 jobs:
   secure-rdp:
     runs-on: windows-latest
-    timeout-minutes: 360     # 6 hours max runtime
+    timeout-minutes: 360
 
     steps:
       - name: Checkout repository
@@ -48,15 +52,15 @@ jobs:
           $stateFile = Join-Path $env:RUNNER_TEMP "tailscaled.state"
           if (Test-Path $stateFile) {
               Copy-Item $stateFile "C:\ProgramData\Tailscale\tailscaled.state" -Force
-              Write-Host "Restored old Tailscale state."
+              Write-Host "✅ Restored previous Tailscale state."
           } else {
-              Write-Host "No previous state found. Logging in with auth key."
+              Write-Host "⚠️ No previous state found. Logging in with auth key."
           }
           & "$env:ProgramFiles\Tailscale\tailscale.exe" up --authkey=${{ secrets.TAILSCALE_AUTH_KEY }} --hostname=gh-runner-${{ github.run_id }}
 
           $tsIP = & "$env:ProgramFiles\Tailscale\tailscale.exe" ip -4
           echo "TAILSCALE_IP=$tsIP" >> $env:GITHUB_ENV
-          Write-Host "Tailscale IP: $tsIP"
+          Write-Host "🌐 Tailscale IP: $tsIP"
 
       - name: Maintain RDP session
         run: |
@@ -77,9 +81,9 @@ jobs:
           $dst = Join-Path $env:RUNNER_TEMP "tailscaled.state"
           if (Test-Path $src) {
               Copy-Item $src $dst -Force
-              Write-Host "Saved Tailscale state."
+              Write-Host "💾 Saved Tailscale state."
           } else {
-              Write-Host "No Tailscale state found."
+              Write-Host "⚠️ No Tailscale state found."
           }
 
       - name: Upload Tailscale state
